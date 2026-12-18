@@ -778,8 +778,8 @@ function GamesConsole({ ctx }) {
   if (consoleMode === 'snes') {
     return h('div', { className: 'mx-auto mt-6 w-full', style: { maxWidth: 720 } }, [
       h('div', { key: 'mode', className: 'mb-3 flex items-center justify-center gap-2' }, [
-        ModeBtn({ active: consoleMode === 'nousboy', label: 'Nous Boy', onClick: () => setConsoleMode('nousboy') }),
-        ModeBtn({ active: consoleMode === 'snes', label: 'SNES', onClick: () => setConsoleMode('snes') }),
+        ModeBtn({ key: 'nousboy', active: consoleMode === 'nousboy', label: 'Nous Boy', onClick: () => setConsoleMode('nousboy') }),
+        ModeBtn({ key: 'snes', active: consoleMode === 'snes', label: 'SNES', onClick: () => setConsoleMode('snes') }),
       ]),
       h(SnesGame, { key: 'snes' }),
     ])
@@ -787,8 +787,8 @@ function GamesConsole({ ctx }) {
 
   return h('div', { className: 'mx-auto mt-6 w-full', style: { maxWidth: 420 } }, [
     h('div', { key: 'mode', className: 'mb-3 flex items-center justify-center gap-2' }, [
-      ModeBtn({ active: consoleMode === 'nousboy', label: 'Nous Boy', onClick: () => setConsoleMode('nousboy') }),
-      ModeBtn({ active: consoleMode === 'snes', label: 'SNES', onClick: () => setConsoleMode('snes') }),
+      ModeBtn({ key: 'nousboy', active: consoleMode === 'nousboy', label: 'Nous Boy', onClick: () => setConsoleMode('nousboy') }),
+      ModeBtn({ key: 'snes', active: consoleMode === 'snes', label: 'SNES', onClick: () => setConsoleMode('snes') }),
     ]),
     h('div', {
       key: 'shell',
@@ -878,7 +878,10 @@ function GamesConsole({ ctx }) {
 }
 
 // Console mode switcher (Nous Boy <-> SNES) used inside GamesConsole.
-const ModeBtn = ({ active, label, onClick }) => h('button', {
+// `key` is required by callers: two ModeBtn elements sit as siblings in an
+// array, and React needs a unique key per child or it warns (and remounts).
+const ModeBtn = ({ active, label, onClick, key }) => h('button', {
+  key,
   type: 'button',
   onClick: () => { haptic('tap'); onClick() },
   className: 'rounded-full border px-4 py-1 font-mono transition-colors',
@@ -1721,6 +1724,7 @@ function MusicView({ ctx }) {
         }),
         h('span', { key: 'vv', className: 'font-mono', style: { fontSize: '0.5rem', color: 'var(--ui-text-tertiary)', width: 24, textAlign: 'right' } }, String(volume)),
       ]),
+      // device picker
       // device picker
       (() => {
         const devs = (spotDevices.data && spotDevices.data.devices) || []
