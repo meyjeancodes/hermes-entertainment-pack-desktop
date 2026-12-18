@@ -375,13 +375,14 @@ function TvCabinet({ ctx, channel, channelIdx, powerOn, onPower, size, children 
   // Channel-change OSD: shows for a few seconds after the channel or power changes,
   // then fades out so it never sits on top of the picture.
   const [osdOn, setOsdOn] = React.useState(false)
-  const osdTimer = React.useRef(null)
+  const osdDisposer = React.useRef(null)
   React.useEffect(() => {
     if (!powerOn) { setOsdOn(false); return }
     setOsdOn(true)
-    if (osdTimer.current) clearTimeout(osdTimer.current)
-    osdTimer.current = setTimeout(() => setOsdOn(false), 2800)
-    return () => { if (osdTimer.current) clearTimeout(osdTimer.current) }
+    osdDisposer.current?.()
+    // ctx.setTimeout returns a disposer, not a timer id — hold and call that.
+    osdDisposer.current = ctx.setTimeout(() => setOsdOn(false), 2800)
+    return () => { osdDisposer.current?.(); osdDisposer.current = null }
   }, [channel && channel.id, powerOn])
 
   return h('div', { className: 'mx-auto w-full', style: { maxWidth: size || 880 } }, [
@@ -1360,8 +1361,8 @@ function Lightbox({ ctx, file, files, onClose }) {
 
   React.useEffect(() => {
     if (!playing) return
-    const t = setInterval(() => setIdx(i => (i + 1 >= list.length ? 0 : i + 1)), 4000)
-    return () => clearInterval(t)
+    const stop = ctx.setInterval(() => setIdx(i => (i + 1 >= list.length ? 0 : i + 1)), 4000)
+    return stop
   }, [playing, list.length])
 
   React.useEffect(() => {
@@ -1652,8 +1653,8 @@ function MusicView({ ctx }) {
   })
   React.useEffect(() => {
     if (!playing) return
-    const id = setInterval(() => setTick(t => t + 1), 1000)
-    return () => clearInterval(id)
+    const stop = ctx.setInterval(() => setTick(t => t + 1), 1000)
+    return stop
   }, [playing])
   const shownProgress = playing ? Math.min(progressMs + tick * 1000, durationMs || progressMs + tick * 1000) : progressMs
 
@@ -2071,7 +2072,12 @@ export default {
 
 // Test-only export for the offline verification harness (Path C). The app ignores
 // this bare assignment; it is not part of the plugin's public surface.
-globalThis.__TEST__ = { GalleryView, GalleryTile, FooterHero, FOOTER_HERO_URI, TvGuide, Lightbox, StreamLaunch, EditChannels, GamesConsole }
+// Includes the tab shells (TvView/MusicView/SocialView/PrefsView) and the root
+// pane so the harness covers real navigation, not just sub-components.
+globalThis.__TEST__ = {
+  GalleryView, GalleryTile, FooterHero, FOOTER_HERO_URI, TvGuide, Lightbox, StreamLaunch, EditChannels, GamesConsole,
+  TvView, MusicView, SocialView, PrefsView, EntertainmentPane,
+}
 
 
 
