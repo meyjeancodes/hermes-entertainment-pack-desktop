@@ -177,7 +177,12 @@ const TOKENS_CSS = `
   /* TV guide — grouped channel list with per-row reveal. Replaces the old
      horizontally-scrolling pill row, which clipped the last channels off the
      right edge and made the guide a single long line. */
-  .ep-guide{border:1px solid var(--ep-stroke-hairline);border-radius:var(--ep-radius-panel);background:var(--ep-panel);overflow:hidden}
+  .ep-guide{border:1px solid var(--ep-stroke-hairline);border-radius:var(--ep-radius-panel);
+    background:var(--ep-panel);overflow:hidden;display:flex;flex-direction:column;
+    /* Cap the guide height so it never pushes the games console off-screen.
+       The inner body scrolls; the head (Edit/Close) stays pinned. */
+    max-height:min(46vh, 420px);min-height:0}
+  .ep-guide-body{min-height:0;overflow-y:auto;overscroll-contain}
   .ep-guide-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--ep-stroke-hairline)}
   .ep-guide-label{font-family:var(--ep-font-mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--ep-ink-3)}
   .ep-guide-body{padding:10px 12px 12px}
