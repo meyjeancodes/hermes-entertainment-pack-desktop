@@ -62,6 +62,10 @@ const ScrollArea = (p) => {
   // inside a flex column it needs min-h-0 to actually shrink, otherwise the
   // content pushes the pane taller than the window and the tab bar/controls
   // push out of view. `h-full` alone is not enough for that reason.
+  // Always min-h-0 (shrink in flex parents) and let the caller add h-full
+  // to bind to the parent height. Without min-h-0 a flex child refuses to
+  // shrink, so content overflows the pane and any overflow:hidden ancestor
+  // clips it — which is what hid the guide and tabs.
   return h('div', { className: `overflow-auto min-h-0 ${className}`.trim(), ...rest }, children)
 }
 
@@ -1357,8 +1361,12 @@ function TvView({ ctx }) {
 
   const [editing, setEditing] = React.useState(false)
 
-  return h(ScrollArea, { className: 'h-full' },
-    h('div', { className: 'p-5 sm:p-6' }, [
+  // ScrollArea must be the scroll container AND give the content a bounded
+  // height. `h-full` is correct only because the pane body is flex: min-h-0
+  // lets it shrink; without that the page reports a taller height than the
+  // viewport and the bottom of the guide is clipped by the body's overflow.
+  return h(ScrollArea, { className: 'h-full min-h-0' },
+    h('div', { className: 'p-4 sm:p-6' }, [
       h(TvCabinet, {
         key: 'tv',
         ctx,
@@ -2431,7 +2439,13 @@ function EntertainmentPane({ ctx }) {
   }
   const active = TABS.find(t => t.id === tab) || TABS[0]
 
-  return h('div', { className: 'flex h-full flex-col' }, [
+  // The route page is mounted by the shell, so it must own its own height and
+  // scrolling. `h-full` alone does not work when the parent does not constrain
+  // height (it resolves to auto and the page grows past the viewport); the
+  // body needs min-h-0 so the flex child can shrink and scroll internally.
+  // Previously the body had overflow-hidden, which CLIPPED the overflow
+  // instead of scrolling it — that is why the guide and tabs were hidden.
+  return h('div', { className: 'flex h-full min-h-0 flex-col' }, [
     h('div', { key: 'tabs', className: 'ep-tabs' }, TABS.map(t =>
       h('button', {
         key: t.id,
@@ -2441,7 +2455,11 @@ function EntertainmentPane({ ctx }) {
         className: 'ep-tab',
       }, t.label),
     )),
-    h('div', { key: 'body', className: 'min-h-0 flex-1 overflow-hidden' }, active.render(ctx, { activeTab: tab, onUseCurrentAsDefault: useCurrentAsDefault })),
+    // The app already wraps plugin routes in a min-h-0 flex column
+    // (data-plugin-page), so the page root is height-bounded and the body must
+    // NOT clip: let each view's own ScrollArea handle overflow. Using
+    // overflow-hidden here was cutting off the guide and tabs.
+    h('div', { key: 'body', className: 'min-h-0 flex-1 overflow-visible' }, active.render(ctx, { activeTab: tab, onUseCurrentAsDefault: useCurrentAsDefault })),
   ])
 }
 
