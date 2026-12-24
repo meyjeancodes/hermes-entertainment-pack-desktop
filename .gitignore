@@ -2,3 +2,8 @@
 *.log
 __pycache__/
 *.pyc
+
+# local preview scaffolding (not part of the plugin)
+_preview.html
+_node_modules/
+shots/
