@@ -1359,6 +1359,32 @@ function SnesGame({}) {
 
 // ── TV & Games tab ───────────────────────────────────────────────────────────
 
+function TvRemote({ ctx, channel, channelIdx, powerOn, onPower, onSelect, channels, extra }) {
+  const idx = channelIdx
+  const ch = channel || channels[idx] || channels[0]
+  const select = i => onSelect(((i % channels.length) + channels.length) % channels.length)
+  return h('div', { key: 'remote', className: 'px-3 pb-3' }, [
+    h('div', { key: 'row', className: 'flex items-center justify-center gap-2' }, [
+      h(RemoteButton, { key: 'p', icon: 'PWR', title: 'Power', tone: powerOn ? 'power' : 'off', onClick: onPower }),
+      h(RemoteButton, { key: 'prev', icon: 'PREV', title: 'Prev', onClick: () => select(idx - 1), disabled: !powerOn }),
+      h(RemoteButton, { key: 'ch', icon: 'T', title: ch ? ch.name : '', tone: 'primary', wide: true, label: powerOn ? String(idx + 1).padStart(2, '0') : 'off', onClick: () => {}, disabled: !powerOn }),
+      h(RemoteButton, { key: 'next', icon: 'NEXT', title: 'Next', onClick: () => select(idx + 1), disabled: !powerOn }),
+    ]),
+    h('div', { key: 'pills', className: 'mt-2 flex flex-wrap items-center gap-1 overflow-x-auto', style: { scrollbarWidth: 'none' } },
+      channels.map((c, i) => h('button', {
+        key: c.id, type: 'button', title: c.name, onClick: () => select(i),
+        className: 'flex-shrink-0 rounded-full border font-mono transition-transform active:scale-95',
+        style: {
+          height: 24, padding: '0 8px', fontSize: '0.5rem', fontWeight: 700,
+          background: idx === i ? 'rgba(32,131,172,0.22)' : 'rgba(255,255,255,0.04)',
+          borderColor: idx === i ? 'rgba(32,131,172,0.55)' : 'rgba(255,255,255,0.08)',
+          color: idx === i ? '#e9d5ff' : 'rgba(255,255,255,0.4)',
+        },
+      }, String(i + 1).padStart(2, '0')))),
+    extra || null,
+  ])
+}
+
 function TvView({ ctx, activeTab, onUseCurrentAsDefault }) {
   // Use the shared TV store so the floating mini-player stays in sync.
   const tv = tvUse()
@@ -1433,7 +1459,16 @@ function TvView({ ctx, activeTab, onUseCurrentAsDefault }) {
             powerOn,
             size: tvSize,
             onPower: () => tvSetPersist({ powerOn: !tvState.powerOn }),
-          })),
+          }, h(TvRemote, {
+            key: 'remote',
+            ctx,
+            channel,
+            channelIdx: idx,
+            powerOn,
+            onPower: () => tvSetPersist({ powerOn: !tvState.powerOn }),
+            onSelect: select,
+            channels,
+          }))),
         h('div', { key: 'g', className: 'ep-tv-guide mx-auto w-full' },
           h(TvGuide, { channelIdx: idx, onSelect: select, onEdit: () => setEditing(true) })),
         h(GamesConsole, { key: 'gb', ctx }),
@@ -1518,26 +1553,13 @@ function FloatingTv({ ctx }) {
         ctx, channel: ch, channelIdx: idx, powerOn,
         size: tv.size,
         onPower: () => tvSetPersist({ powerOn: !tvState.powerOn }),
-      }, h('div', { key: 'ctl', className: 'px-3 pb-3' }, [
-      h('div', { className: 'flex items-center justify-center gap-2' }, [
-        h(RemoteButton, { key: 'p', icon: 'PWR', title: 'Power', tone: powerOn ? 'power' : 'off', onClick: () => tvSetPersist({ powerOn: !tvState.powerOn }) }),
-        h(RemoteButton, { key: 'prev', icon: 'PREV', title: 'Prev', onClick: () => select(idx - 1), disabled: !powerOn }),
-        h(RemoteButton, { key: 'ch', icon: 'T', title: ch.name, tone: 'primary', wide: true, label: powerOn ? String(idx + 1).padStart(2, '0') : 'off', onClick: () => {}, disabled: !powerOn }),
-        h(RemoteButton, { key: 'next', icon: 'NEXT', title: 'Next', onClick: () => select(idx + 1), disabled: !powerOn }),
-      ]),
-      // channel pills inside the mini-player for quick switching
-      h('div', { key: 'pills', className: 'mt-2 flex flex-wrap items-center gap-1 overflow-x-auto', style: { scrollbarWidth: 'none' } },
-        channels.map((c, i) => h('button', {
-          key: c.id, type: 'button', title: c.name, onClick: () => select(i),
-          className: 'flex-shrink-0 rounded-full border font-mono transition-transform active:scale-95',
-          style: {
-            height: 24, padding: '0 8px', fontSize: '0.5rem', fontWeight: 700,
-            background: idx === i ? 'rgba(32,131,172,0.22)' : 'rgba(255,255,255,0.04)',
-            borderColor: idx === i ? 'rgba(32,131,172,0.55)' : 'rgba(255,255,255,0.08)',
-            color: idx === i ? '#e9d5ff' : 'rgba(255,255,255,0.4)',
-          },
-        }, String(i + 1).padStart(2, '0')))),
-    ])))
+      }, h(TvRemote, {
+        key: 'remote',
+        ctx, channel: ch, channelIdx: idx, powerOn,
+        onPower: () => tvSetPersist({ powerOn: !tvState.powerOn }),
+        onSelect: select,
+        channels,
+      })))
   ])
 }
 
