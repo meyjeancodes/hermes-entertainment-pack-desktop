@@ -414,7 +414,7 @@ const FOOTER_HERO_URI = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABdwAAAH0C
 // The two panes are separate React trees (separate register() calls), so they
 // don't share hooks. A tiny module-level store keeps them in sync: both read
 // tvState and call tvSet to mutate; a listener set forces re-render in each.
-const tvState = { idx: 1, powerOn: true, size: 420, floating: false, floatingMode: 'tv', floatingCollapsed: false }
+const tvState = { idx: 1, powerOn: true, size: 360, floating: false, floatingMode: 'tv', floatingCollapsed: false }
 const tvListeners = new Set()
 function tvSet(patch) {
   Object.assign(tvState, patch)
@@ -442,7 +442,7 @@ function tvLoad() {
   // large forever after the pref was turned off.
   const keepSize = !!(prefs && prefs.rememberTvSize && saved && typeof saved.size === 'number')
   if (saved && typeof saved.idx === 'number') Object.assign(tvState, saved)
-  if (saved && !keepSize && typeof saved.size === 'number') tvState.size = 420
+  if (saved && !keepSize && typeof saved.size === 'number') tvState.size = 360
 }
 function tvSave() {
   if (!PLUGIN_STORAGE) return
@@ -750,7 +750,7 @@ function TvCabinet({ ctx, channel, channelIdx, powerOn, onPower, size, children 
   // sane band: below the floor the picture gets unreadably small, above the
   // ceiling it pushes the guide and console off-screen. The hard 760 cap keeps
   // the bezel from out-growing the pane regardless of what the store holds.
-  const bezelWidth = Math.min(Math.max(size || 880, 240), 760)
+  const bezelWidth = Math.min(Math.max(size || 880, 220), 680)
   return h('div', { className: 'mx-auto w-full min-w-0' }, [
     h('div', { key: 'bezel', className: 'ep-bezel', style: { maxWidth: bezelWidth } }, [
       h('div', { key: 'scr', className: 'ep-bezel-screen ep-bezel-screen-capped' }, [
@@ -2331,7 +2331,7 @@ function PrefsView({ ctx, activeTab, onUseCurrentAsDefault }) {
         h('div', { className: 'ep-range' }, [
           h('input', {
             key: 'i', type: 'range',
-            min: 240, max: 760, step: 10,
+            min: 220, max: 680, step: 10,
             value: tvSize,
             'aria-label': 'TV width',
             onChange: e => tvSetPersist({ size: parseInt(e.target.value, 10) }),
