@@ -244,6 +244,8 @@ const TOKENS_CSS = `
   .ep-guide{max-height:46vh;display:flex;flex-direction:column}
   .ep-guide-body{overflow-y:auto;min-height:0;flex:1}
   .ep-bezel-screen{border-radius:6px;overflow:hidden;background:#000}
+  /* cap the picture so a wide pane can't push the guide/console off-screen */
+  .ep-bezel-screen-capped{max-height:min(46vh, 420px)}
   .ep-stand{height:10px;margin:0 auto;width:46%;border-radius:0 0 8px 8px;
     background:linear-gradient(180deg,#23232f,#0c0c12);border:1px solid #2a2a38;border-top:0}
   .ep-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;
@@ -306,6 +308,7 @@ const TOKENS_CSS = `
   .ep-settings-hint{font-size:11px;color:var(--ep-ink-3);margin-top:3px;line-height:1.45;max-width:380px}
   .ep-settings-control{flex-shrink:0}
   .ep-settings-group{padding:16px 0 8px}
+  .ep-settings-rows{min-width:0}
   .ep-settings-group-label{font-family:var(--ep-font-mono);font-size:9px;letter-spacing:.22em;
     text-transform:uppercase;color:var(--ep-ink-4);margin:0 0 6px}
   .ep-switch{position:relative;display:inline-block;width:38px;height:20px;flex-shrink:0}
@@ -370,6 +373,25 @@ const TOKENS_CSS = `
   .ep-prefs-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;
     padding:4px 0 16px}
   .ep-prefs-title{font-size:18px;color:var(--ep-ink-1)}
+  /* ── TV rail layout ─────────────────────────────────────────────────────────
+     Pane is a column: [tabs] [scrollable body] [console]. The body must be
+     min-h-0 so it can shrink, and each panel inside it must have its own
+     bounded height — otherwise a flex child reports auto and the whole TV
+     (cabinet + guide + console) exceeds the viewport, which is what made the
+     TV look massive and hid the channel list below the fold. */
+  .ep-tv-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:12px;overflow-y:auto;overflow-x:hidden;padding:12px}
+  .ep-tv-stage{flex:0 0 auto;min-height:0;width:100%;max-width:100%;display:flex;justify-content:center}
+  .ep-tv-guide{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;max-height:min(46vh,420px)}
+  .ep-tv-console{flex:0 1 auto;min-height:0;width:100%;max-width:100%}
+  /* The guide's inner list scrolls; never let it grow the page. */
+  .ep-guide-body{min-height:0;overflow-y:auto;overscroll-contain}
+
+  /* ── Games console (Nous Boy) ──────────────────────────────────────────────
+     The cartridge bar wraps, so long names stay visible instead of forcing
+     the panel wider than the pane. */
+  .ep-cart-bar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:center}
+  .ep-console-shell{width:100%;max-width:420px;min-width:0}
+  .ep-console-screen{aspect-ratio:4/3;width:100%}
   .ep-prefs-sub{font-size:11px;color:var(--ep-ink-3);margin-top:4}
   .ep-dirty-note{font-family:var(--ep-font-mono);font-size:9px;letter-spacing:.16em;
     text-transform:uppercase;color:#f0c040}
@@ -414,7 +436,13 @@ const TV_STORE_KEY = 'tv-prefs'
 function tvLoad() {
   if (!PLUGIN_STORAGE) return
   const saved = PLUGIN_STORAGE.get(TV_STORE_KEY, null)
+  const prefs = loadPrefs()
+  // TV width only restores when the user asked for it to stick. Otherwise the
+  // stored size is dropped so a stale/corrupt value can't pin the cabinet
+  // large forever after the pref was turned off.
+  const keepSize = !!(prefs && prefs.rememberTvSize && saved && typeof saved.size === 'number')
   if (saved && typeof saved.idx === 'number') Object.assign(tvState, saved)
+  if (saved && !keepSize && typeof saved.size === 'number') tvState.size = 420
 }
 function tvSave() {
   if (!PLUGIN_STORAGE) return
@@ -718,12 +746,14 @@ function TvCabinet({ ctx, channel, channelIdx, powerOn, onPower, size, children 
   const isStream = typeof channel?.embed === 'boolean'
   const badge = isStream ? (channel.embed ? 'in-app' : 'browser') : null
 
-  // Cap by the *available* width, not a bare 880: the bezel has horizontal
-  // padding, so an unbounded maxWidth made the TV larger than the pane it sits
-  // in and squeezed the guide and tabs off-screen. 100% + a sane ceiling.
-  return h('div', { className: 'mx-auto w-full', style: { maxWidth: Math.min(size || 880, 760) } }, [
-    h('div', { key: 'bezel', className: 'ep-bezel' }, [
-      h('div', { key: 'scr', className: 'ep-bezel-screen' }, [
+  // The bezel width is driven by tv.size (the TV's "size" setting), clamped to a
+  // sane band: below the floor the picture gets unreadably small, above the
+  // ceiling it pushes the guide and console off-screen. The hard 760 cap keeps
+  // the bezel from out-growing the pane regardless of what the store holds.
+  const bezelWidth = Math.min(Math.max(size || 880, 240), 760)
+  return h('div', { className: 'mx-auto w-full min-w-0' }, [
+    h('div', { key: 'bezel', className: 'ep-bezel', style: { maxWidth: bezelWidth } }, [
+      h('div', { key: 'scr', className: 'ep-bezel-screen ep-bezel-screen-capped' }, [
         h(EmbedBoundary, { key: 'eb' },
           h(Screen, { key: 'c', ctx, channel, powerOn })),
         powerOn && h('div', {
@@ -1090,7 +1120,7 @@ function GamesConsole({ ctx }) {
     ])
   }
 
-  return h('div', { className: 'mx-auto mt-6 w-full', style: { maxWidth: 420 } }, [
+  return h('div', { className: 'mx-auto mt-6 w-full min-w-0', style: { maxWidth: 420 } }, [
     h('div', { key: 'mode', className: 'mb-3 flex items-center justify-center gap-2' }, [
       ModeBtn({ key: 'nousboy', active: consoleMode === 'nousboy', label: 'Nous Boy', onClick: () => setConsoleMode('nousboy') }),
       ModeBtn({ key: 'snes', active: consoleMode === 'snes', label: 'SNES', onClick: () => setConsoleMode('snes') }),
@@ -1130,14 +1160,14 @@ function GamesConsole({ ctx }) {
           boxShadow: 'inset 0 2px 10px rgba(0,0,0,0.85), inset 0 0 0 1px rgba(255,255,255,0.05)',
         },
       }, h('div', {
-        className: 'relative overflow-hidden rounded bg-black',
-        style: { aspectRatio: '4 / 3' },
+        className: 'relative overflow-hidden rounded bg-black ep-console-screen',
+        style: { aspectRatio: '4 / 3', maxHeight: 'min(46vh, 420px)' },
       }, body)),
       // Cartridge bar: full names, not first words, because several games share
       // a leading word (Space Raid / Space Invaders, Pac-Man / 2048 et al.) and
       // the buttons were indistinguishable by label alone. Scrollable so the
       // bar never widens the page.
-      h('div', { key: 'carts', className: 'flex gap-1.5 overflow-x-auto px-0.5 py-1.5',
+      h('div', { key: 'carts', className: 'ep-cart-bar',
         style: { scrollbarWidth: 'thin', scrollbarColor: `${game.col || '#8CB4CE'}33 transparent` } },
         GAMES.map(g =>
           h('button', { key: g.id, type: 'button', title: g.name,
@@ -1329,7 +1359,7 @@ function SnesGame({}) {
 
 // ── TV & Games tab ───────────────────────────────────────────────────────────
 
-function TvView({ ctx }) {
+function TvView({ ctx, activeTab, onUseCurrentAsDefault }) {
   // Use the shared TV store so the floating mini-player stays in sync.
   const tv = tvUse()
   const channels = activeChannels()
@@ -1376,29 +1406,36 @@ function TvView({ ctx }) {
     tvSet({ floating: false })
   }, [])
 
+  // The pane owns the tab strip (it sits above the scroll body so it can never
+  // scroll away or be clipped). TvView must NOT render its own strip — doing so
+  // drew a duplicate row of the same 5 tabs under the pane's header, which read
+  // as a broken tab bar and duplicated click targets. `tab` only mirrors the
+  // pane's current tab so this view knows what it is rendering.
+  const [tab, setTabState] = React.useState(() => activeTab || 'tv')
+  // Keep the strip honest if the pane navigates to this tab from elsewhere
+  // (⌘K, sidebar, hotkey) — the prop wins over local state.
+  React.useEffect(() => { if (activeTab && activeTab !== tab) setTabState(activeTab) }, [activeTab])
   const [editing, setEditing] = React.useState(false)
-
-  // ScrollArea must be the scroll container AND give the content a bounded
-  // height. `h-full` is correct only because the pane body is flex: min-h-0
-  // lets it shrink; without that the page reports a taller height than the
-  // viewport and the bottom of the guide is clipped by the body's overflow.
-  return h(ScrollArea, { className: 'h-full min-h-0' },
-    h('div', { className: 'p-4 sm:p-6' }, [
-      h(TvCabinet, {
-        key: 'tv',
-        ctx,
-        channel,
-        channelIdx: idx,
-        powerOn,
-        size: tvSize,
-        onPower: () => tvSetPersist({ powerOn: !tvState.powerOn }),
-      }),
-      h('div', { key: 'g', className: 'mx-auto w-full' },
-        h(TvGuide, { channelIdx: idx, onSelect: select, onEdit: () => setEditing(true) })),
-      h(GamesConsole, { key: 'gb', ctx }),
-      editing ? h(EditChannels, { key: 'edit', onClose: () => setEditing(false) }) : null,
-    ]),
-  )
+  return h('div', { className: 'flex h-full min-h-0 flex-col' }, [
+    h(ScrollArea, { className: 'min-h-0 flex-1' },
+      h('div', { className: 'ep-tv-body' }, [
+        h('div', { key: 'stage', className: 'ep-tv-stage' },
+          h(TvCabinet, {
+            key: 'tv',
+            ctx,
+            channel,
+            channelIdx: idx,
+            powerOn,
+            size: tvSize,
+            onPower: () => tvSetPersist({ powerOn: !tvState.powerOn }),
+          })),
+        h('div', { key: 'g', className: 'ep-tv-guide mx-auto w-full' },
+          h(TvGuide, { channelIdx: idx, onSelect: select, onEdit: () => setEditing(true) })),
+        h(GamesConsole, { key: 'gb', ctx }),
+        editing ? h(EditChannels, { key: 'edit', onClose: () => setEditing(false) }) : null,
+      ]),
+    ),
+  ])
 }
 
 // Floating mini-player — a draggable card above the workspace. Reads the shared
@@ -2201,15 +2238,25 @@ function PrefsRow({ label, hint, children }) {
 }
 
 function PrefsSection({ label, children }) {
-  // Children arrive as an array already keyed by their callers; the section
-  // label needs its own key so React never sees an unkeyed sibling pair.
+  // `children` from a call site is an array with no keys, so passing it
+  // verbatim makes React log "Each child in a list should have a unique key"
+  // on every PrefsView render. Wrap it in a keyed fragment-like single child
+  // (a div) so the subtree is one element and the label is the only sibling
+  // that needs a key — which it has.
+  // Three siblings, each keyed: the label, the rows wrapper, and the
+  // (already keyed) row controls inside it. Children arriving as an array is
+  // fine because the wrapper is a single child.
   return h('div', { className: 'ep-settings-group' }, [
     h('div', { key: 'label', className: 'ep-settings-group-label' }, label),
-    children,
+    h('div', { key: 'rows', className: 'ep-settings-rows' }, children),
   ])
 }
 
 function PrefsView({ ctx, activeTab, onUseCurrentAsDefault }) {
+  // Subscribe to the shared TV store so the width slider tracks the actual
+  // on-screen cabinet (and the floating pane) instead of a stale snapshot.
+  const tv = tvUse()
+  const tvSize = tv.size
   const [prefs, setPrefs] = React.useState(() => loadPrefs())
   const [saveNote, setSaveNote] = React.useState(null)
   const noteTimer = React.useRef(null)
@@ -2266,6 +2313,40 @@ function PrefsView({ ctx, activeTab, onUseCurrentAsDefault }) {
             title: 'Set the tab you are on now as the default',
             className: 'ep-ctl',
           }, 'Use current'),
+        ]),
+      ),
+    ]),
+
+    h(PrefsSection, { key: 'secTv', label: 'TV' }, [
+      h(PrefsRow, {
+        key: 'rtv',
+        label: 'TV width',
+        hint: 'Width of the on-screen TV cabinet and bezel in pixels. Smaller means the guide and console sit higher in the pane.',
+      },
+        h('div', { className: 'ep-range' }, [
+          h('input', {
+            key: 'i', type: 'range',
+            min: 240, max: 760, step: 10,
+            value: tvSize,
+            'aria-label': 'TV width',
+            onChange: e => tvSetPersist({ size: parseInt(e.target.value, 10) }),
+          }),
+          h('span', { key: 'v', className: 'ep-range-val' }, String(tvSize)),
+        ]),
+      ),
+      h(PrefsRow, {
+        key: 'rtv2',
+        label: 'Remember TV width',
+        hint: 'Keep this width the next time you open the TV. Off means it resets to the default each session.',
+      },
+        h('label', { className: 'ep-switch', style: { display: 'inline-flex' } }, [
+          h('input', {
+            key: 'c', type: 'checkbox',
+            'aria-label': 'Remember TV width',
+            checked: !!(prefs && prefs.rememberTvSize),
+            onChange: e => update({ rememberTvSize: e.target.checked }),
+          }),
+          h('span', { 'aria-hidden': 'true' }),
         ]),
       ),
     ]),
@@ -2424,7 +2505,7 @@ function SocialView({ ctx }) {
 }
 
 const TABS = [
-  { id: 'tv', label: 'TV & Games', render: (ctx) => h(TvView, { ctx }) },
+  { id: 'tv', label: 'TV & Games', render: (ctx, props) => h(TvView, { ctx, activeTab: props && props.activeTab, onUseCurrentAsDefault: props && props.onUseCurrentAsDefault }) },
   { id: 'music', label: 'Music', render: (ctx) => h(MusicView, { ctx }) },
   { id: 'social', label: 'Social', render: (ctx) => h(SocialView, { ctx }) },
   { id: 'gallery', label: 'Gallery', render: (ctx) => h(GalleryView, { ctx }) },
