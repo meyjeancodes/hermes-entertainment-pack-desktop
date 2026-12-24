@@ -92,13 +92,19 @@ async def spotify_now_playing():
     }
 
 
+class PlayPayload(BaseModel):
+    uri: str | None = None
+
+
 @router.post("/spotify/play")
-async def spotify_play():
+async def spotify_play(payload: PlayPayload | None = None):
     try:
         client, SpotifyAuthRequiredError, SpotifyAPIError = _spotify_client()
     except Exception as exc:
         raise HTTPException(status_code=503, detail={"message": str(exc)})
     try:
+        if payload and payload.uri:
+            return client.start_playback(uris=[payload.uri])
         return client.start_playback()
     except SpotifyAuthRequiredError:
         raise HTTPException(status_code=401, detail={"error": "auth_required"})
@@ -298,6 +304,7 @@ async def spotify_recently_played(limit: int = 8):
             "album": (track.get("album") or {}).get("name", ""),
             "duration_ms": track.get("duration_ms", 0),
             "played_at": item.get("played_at", ""),
+            "uri": track.get("uri", ""),
         })
     return result
 
