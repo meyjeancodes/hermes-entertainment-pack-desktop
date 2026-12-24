@@ -1416,6 +1416,11 @@ function TvView({ ctx, activeTab, onUseCurrentAsDefault }) {
   // (⌘K, sidebar, hotkey) — the prop wins over local state.
   React.useEffect(() => { if (activeTab && activeTab !== tab) setTabState(activeTab) }, [activeTab])
   const [editing, setEditing] = React.useState(false)
+
+  // The pane owns the tab strip (it sits above the scroll body so it can never
+  // scroll away or be clipped). TvView must NOT render its own strip — doing so
+  // drew a duplicate row of the same 5 tabs under the pane's header, which read
+  // as a broken tab bar and duplicated click targets.
   return h('div', { className: 'flex h-full min-h-0 flex-col' }, [
     h(ScrollArea, { className: 'min-h-0 flex-1' },
       h('div', { className: 'ep-tv-body' }, [
