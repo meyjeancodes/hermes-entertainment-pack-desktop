@@ -21,11 +21,12 @@
 //     state uses React.useState; nanostores are only for host.state.
 
 import React from 'react'
-import { host, SIDEBAR_NAV_AREA, ROUTES_AREA } from '@hermes/plugin-sdk'
-import { haptic } from '@hermes/plugin-sdk'
-import { cn } from '@hermes/plugin-sdk'
-import { useQuery } from '@hermes/plugin-sdk'
-import { GlyphSpinner } from '@hermes/plugin-sdk'
+// Every SDK symbol the file uses is imported through a namespace and destructured,
+// so one missing named export cannot reject the whole import graph at load.
+import * as sdk from '@hermes/plugin-sdk'
+const {
+  host, SIDEBAR_NAV_AREA, ROUTES_AREA, haptic, cn, useQuery, GlyphSpinner,
+} = sdk
 
 // EmptyState / ErrorState local fallbacks.
 // The installed plugin loader does NOT resolve these as named imports from
@@ -142,8 +143,19 @@ const TOKENS_CSS = `
   .ep-mono{font-family:var(--ep-font-mono)}
   .ep-display{font-family:var(--ep-font-display);font-weight:400}
   /* tab bar: the shared chrome for every tab */
-  .ep-tabs{flex-shrink:0;display:flex;align-items:center;gap:2px;padding:8px 12px;
-    border-bottom:1px solid var(--ep-stroke-divider);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  /* Persistent page header: brand + context counts stay pinned so a long
+     channel list never pushes the tab bar off the top of the pane. */
+  .ep-header{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:8px 14px;border-bottom:1px solid var(--ep-stroke-divider);min-height:44px}
+  .ep-header-brand{display:flex;align-items:baseline;gap:8px;min-width:0}
+  .ep-header-name{font-family:var(--ep-font-display);font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:var(--ep-ink-1);white-space:nowrap}
+  .ep-header-count{font-family:var(--ep-font-mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--ep-ink-4);white-space:nowrap}
+  /* Tab strip: own scroll container, so it cannot be squeezed or clipped by the
+     content below. flex-shrink:0 + min-width:0 on the flex child is what lets
+     it scroll instead of shrinking its buttons. */
+  .ep-tabs{flex:0 0 auto;display:flex;align-items:center;gap:2px;min-width:0;
+    padding:6px 12px;border-bottom:1px solid var(--ep-stroke-divider);
+    overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
   .ep-tabs::-webkit-scrollbar{display:none}
   .ep-tab{
     font-family:var(--ep-font-body);font-size:var(--ep-text-xs);letter-spacing:.08em;text-transform:uppercase;
@@ -2451,6 +2463,13 @@ function EntertainmentPane({ ctx }) {
   // Previously the body had overflow-hidden, which CLIPPED the overflow
   // instead of scrolling it — that is why the guide and tabs were hidden.
   return h('div', { className: 'flex h-full min-h-0 flex-col' }, [
+    h('div', { key: 'head', className: 'ep-header' }, [
+      h('div', { key: 'brand', className: 'ep-header-brand' },
+        h('span', { className: 'ep-header-name' }, 'Entertainment'),
+        h('span', { className: 'ep-header-count' },
+          String(TABS.length) + ' tabs · ' + active.label),
+      ),
+    ]),
     h('div', { key: 'tabs', className: 'ep-tabs' }, TABS.map(t =>
       h('button', {
         key: t.id,
@@ -2464,7 +2483,7 @@ function EntertainmentPane({ ctx }) {
     // (data-plugin-page), so the page root is height-bounded and the body must
     // NOT clip: let each view's own ScrollArea handle overflow. Using
     // overflow-hidden here was cutting off the guide and tabs.
-    h('div', { key: 'body', className: 'min-h-0 flex-1 overflow-visible' }, active.render(ctx, { activeTab: tab, onUseCurrentAsDefault: useCurrentAsDefault })),
+    h('div', { key: 'body', className: 'min-h-0 flex-1 overflow-auto' }, active.render(ctx, { activeTab: tab, onUseCurrentAsDefault: useCurrentAsDefault })),
   ])
 }
 
